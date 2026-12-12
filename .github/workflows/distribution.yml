@@ -1,0 +1,31 @@
+name: Distribution CRG Monitor
+on:
+  push:
+    branches: ['distribution/0.1.47']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Vérifier et publier les fichiers signés
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for name in CRG-Network-Monitor-Android-0.1.47.apk CRG-Network-Monitor-Setup-0.1.47-x64.exe; do
+            cat "$name".part* > "$name"
+          done
+          cat > checksums <<'SUMS'
+          00f0932f6aa4a323678fd7049f54fc45eed7b1abcae002232f49432c6428ba76  CRG-Network-Monitor-Android-0.1.47.apk
+          a7e21cbc20fe57149ed85bea798df1239ccae4d30eb4d42406ad7eed9e2f359c  CRG-Network-Monitor-Setup-0.1.47-x64.exe
+          2d74ff41ab01ad01fad4ff66b7209b4d2fd541accd93457f7b67fa40d5a1e507  crg-update.json
+          SUMS
+          sha256sum -c checksums
+          gh release create 0.1.47 --draft --target e700b7537589474775443c73797a3b957c682ba7 --title 'CRG Network Monitor 0.1.47' --notes 'Windows x64 et Android. Accès Android par fichier chiffré du bureau et amélioration du rapprochement des numéros SIM. Sur Windows, ouvrir Configuration puis Préparer Android pour un téléphone neuf. Conservez votre installation pour garder les réglages.' CRG-Network-Monitor-Setup-0.1.47-x64.exe CRG-Network-Monitor-Android-0.1.47.apk crg-update.json
+          gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "0.1.47") | .assets[] | (.digest | sub("^sha256:"; "")) + "  " + .name' | sort > uploaded
+          diff -u <(sort checksums) uploaded
+          gh release edit 0.1.47 --draft=false --latest
