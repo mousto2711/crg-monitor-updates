@@ -1,0 +1,31 @@
+name: Distribution CRG Monitor
+on:
+  push:
+    branches: ['distribution/0.1.39']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Vérifier et publier les fichiers signés
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for name in CRG-Network-Monitor-Android-0.1.39.apk CRG-Network-Monitor-Setup-0.1.39-x64.exe; do
+            cat "$name".part* > "$name"
+          done
+          cat > checksums <<'SUMS'
+          e2e51e1824b5dda48ba365280dfbfbf5f9aaf9210f8805d111c8f4676ef3f5fe  CRG-Network-Monitor-Android-0.1.39.apk
+          0615c62b34132551164ce2f118d8931c6b558e479e92eb905816c6086709f82f  CRG-Network-Monitor-Setup-0.1.39-x64.exe
+          93b7c73a021a2d81fb54f9e9e5136c0707f20f9951e8ad57b4105433358f6899  crg-update.json
+          SUMS
+          sha256sum -c checksums
+          gh release create 0.1.39 --draft --target 6cd26526ec6c5b4cbeecdfe083a5b247a345a3af --title 'CRG Network Monitor 0.1.39' --notes 'Windows x64 et Android Stable. Mises à jour automatiques signées.' CRG-Network-Monitor-Setup-0.1.39-x64.exe CRG-Network-Monitor-Android-0.1.39.apk crg-update.json
+          gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "0.1.39") | .assets[] | (.digest | sub("^sha256:"; "")) + "  " + .name' | sort > uploaded
+          diff -u <(sort checksums) uploaded
+          gh release edit 0.1.39 --draft=false --latest
