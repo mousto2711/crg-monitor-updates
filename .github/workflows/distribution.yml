@@ -1,0 +1,26 @@
+name: Distribution CRG Monitor
+on:
+  push:
+    branches: ['distribution/0.1.50']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Vérifier et publier les fichiers signés
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          name="CRG-Network-Monitor-Android-0.1.50.apk"
+          cat "$name".part* > "$name"
+          echo "ef55590faefe4948cb7f82150b0206439a5dbc1ad045245ed33b93fe9e63b1a4  $name" > checksums
+          sha256sum -c checksums
+          gh release create 0.1.50 --draft --target e700b7537589474775443c73797a3b957c682ba7 --title 'CRG Network Monitor 0.1.50 — Android' --notes 'Connexion par CLlink local, CLlink chiffré depuis GitHub ou saisie manuelle. Le téléchargement du profil requiert sa publication préalable et un code transmis séparément. Installez cet APK sans désinstaller. Le canal commun Windows et Android reste en 0.1.48.' "$name"
+          gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "0.1.50") | .assets[] | (.digest | sub("^sha256:"; "")) + "  " + .name' | sort > uploaded
+          diff -u <(sort checksums) uploaded
+          gh release edit 0.1.50 --draft=false --latest=false
