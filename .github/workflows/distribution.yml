@@ -1,0 +1,31 @@
+name: Distribution CRG Monitor
+on:
+  push:
+    branches: ['distribution/0.1.46']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Vérifier et publier les fichiers signés
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for name in CRG-Network-Monitor-Android-0.1.46.apk CRG-Network-Monitor-Setup-0.1.46-x64.exe; do
+            cat "$name".part* > "$name"
+          done
+          cat > checksums <<'SUMS'
+          124802ba072f5e969fe869f9e49596a91d7a312ed5442acbb533700757a470c3  CRG-Network-Monitor-Android-0.1.46.apk
+          b169b1ab34ad0ba7879d141d239e1d8a154951f75e2837398c0b438eee10dfe7  CRG-Network-Monitor-Setup-0.1.46-x64.exe
+          933f2b71192ba8f4a9bfb396caef3c818595ab8b6771093a140b4bce348fbbf4  crg-update.json
+          SUMS
+          sha256sum -c checksums
+          gh release create 0.1.46 --draft --target e700b7537589474775443c73797a3b957c682ba7 --title 'CRG Network Monitor 0.1.46' --notes 'Windows x64 et Android. L’application Windows redémarre automatiquement pour les mises à jour suivantes. Depuis la 0.1.45, fermez une dernière fois la fenêtre à 100 %. Sur Android, le tableau de bord s’ouvre sans saisie. La liaison CRG reste nécessaire pour les sites. Conservez votre installation pour garder les réglages.' CRG-Network-Monitor-Setup-0.1.46-x64.exe CRG-Network-Monitor-Android-0.1.46.apk crg-update.json
+          gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "0.1.46") | .assets[] | (.digest | sub("^sha256:"; "")) + "  " + .name' | sort > uploaded
+          diff -u <(sort checksums) uploaded
+          gh release edit 0.1.46 --draft=false --latest
