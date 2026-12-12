@@ -1,0 +1,31 @@
+name: Distribution CRG Monitor
+on:
+  push:
+    branches: ['distribution/0.1.48']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Vérifier et publier les fichiers signés
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for name in CRG-Network-Monitor-Android-0.1.48.apk CRG-Network-Monitor-Setup-0.1.48-x64.exe; do
+            cat "$name".part* > "$name"
+          done
+          cat > checksums <<'SUMS'
+          0badda575be5eaae46bd50a82ddc977d94ebce64bcad46ae4247aa1401f7b542  CRG-Network-Monitor-Android-0.1.48.apk
+          7406a4c7d75b4c1ace6284aa5a1b4936f85f84729a075b0252ee2405f4196365  CRG-Network-Monitor-Setup-0.1.48-x64.exe
+          b9144a15fbb63cf88b9e37a9aaafc0572a8b921d0b3c7e32535a62cf349cac73  crg-update.json
+          SUMS
+          sha256sum -c checksums
+          gh release create 0.1.48 --draft --target e700b7537589474775443c73797a3b957c682ba7 --title 'CRG Network Monitor 0.1.48' --notes 'Windows x64 et Android. Suppression des boutons de préparation et ouverture du fichier CRG. Reconnexion automatique sur les appareils équipés d’un accès du bureau. Conservez votre installation pour garder les réglages.' CRG-Network-Monitor-Setup-0.1.48-x64.exe CRG-Network-Monitor-Android-0.1.48.apk crg-update.json
+          gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "0.1.48") | .assets[] | (.digest | sub("^sha256:"; "")) + "  " + .name' | sort > uploaded
+          diff -u <(sort checksums) uploaded
+          gh release edit 0.1.48 --draft=false --latest
