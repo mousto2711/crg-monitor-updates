@@ -35,10 +35,16 @@ jobs:
             test "$(printf '%s\n' "$current" "$VERSION" | sort -V | tail -1)" = "$VERSION"
           }
           check_version
-          if ! gh release view "$VERSION" >/dev/null 2>&1; then
-            gh release create "$VERSION" --draft --target "$TARGET" --title "CRG Network Monitor $VERSION" --notes "Préparation du canal signé"
+          release=$(gh api "$repo?per_page=100" | jq -c --arg v "$VERSION" '.[] | select(.tag_name==$v)')
+          if [[ -z "$release" ]]; then
+            # Use the exact draft returned by GitHub. A new draft can take
+            # several seconds to appear in the paginated list of releases.
+            release=$(gh api "$repo" --method POST -f tag_name="$VERSION" -f target_commitish="$TARGET" -F draft=true -f name="CRG Network Monitor $VERSION" -f body="Préparation du canal signé")
+            for attempt in 1 2 3 4 5; do
+              if gh release view "$VERSION" >/dev/null 2>&1; then break; fi
+              sleep "$attempt"
+            done
           fi
-          release=$(gh api "$repo?per_page=100" | jq -ce --arg v "$VERSION" '.[]|select(.tag_name==$v)')
           jq -e --arg sha "$TARGET" '(.target_commitish == $sha) and (.prerelease == false)' <<< "$release" >/dev/null
           id=$(jq -r '.id' <<< "$release")
           while read -r digest file; do
