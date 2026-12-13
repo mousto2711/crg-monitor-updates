@@ -1,0 +1,12 @@
+{
+  "version": "0.1.54",
+  "windows": {
+    "size": 16908779,
+    "sha256": "94e1768e15e807a1b27bb0ee5f6debc7ad9eb67d6f91edc0e3c4f218e6c449e3"
+  },
+  "android": {
+    "size": 56071305,
+    "sha256": "fb23c8375c288f3230a356a4d6ba379fffb3aa16327a979647dea7e82329a09e"
+  },
+  "signature": "NZ7XJANMzRJVFoIVsrjBkk+IsjEucSOkNR023HBnbUIWdfQw0qGG/IsifToX/+nTqoinGfZiCj/0wUI1+79v+EdYjdzOJqIwY0ZqYUTxMqD2mTZ5QcgBS5q8v962Ftb9igNGatljxmzO8ZVtVAQsvbb/wV5/AXCcXoCWcfqx+cfkLM1xVPReLjxrBoW1f1DW273dRhLOzNreR5ZKZR/esB9YqKBA15ZC/++/Flr2oRvK/kiYylBHSZVB2PuMYiGXfZ8kt/opK3YI32E0vpmbyw5SSbNW74dXrCOgpN05Pwufd/+EI/V3uFHy9DtI8SppQnTz5+tm96PCZCqD5RieW2bdpTQ4gOV7rbOgFUMkPyNEArabDIGaf9q2KKrVpq+wyl9ELwwvpHoCxAdtlDBdQ85JY0rBoglT6qhOzOn4hdwGWTmrshY8r6lIM7Z3EAqnGHOWeq/yu+m4PV9mAVdMo6l7zW3pwHV5tzz8zlSspaMYNJkOpKus8IfrNEUcwsno"
+}
