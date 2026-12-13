@@ -1,0 +1,26 @@
+name: Distribution CRG Monitor
+on:
+  push:
+    branches: ['distribution/0.1.52']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Vérifier et publier les fichiers signés
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          name="CRG-Network-Monitor-Android-0.1.52.apk"
+          cat "$name".part* > "$name"
+          echo "55b7fe69d503c158207539b0675dca4e6418413e131febe00c78b9c77d9385b4  $name" > checksums
+          sha256sum -c checksums
+          gh release create 0.1.52 --draft --target e700b7537589474775443c73797a3b957c682ba7 --title 'CRG Network Monitor 0.1.52 — Android' --notes 'Invitation privée du bureau et reconnexion automatique. Demande individuelle et saisie manuelle conservées. Installez cet APK sans désinstaller. Le canal commun Windows et Android reste en 0.1.48.' "$name"
+          gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "0.1.52") | .assets[] | (.digest | sub("^sha256:"; "")) + "  " + .name' | sort > uploaded
+          diff -u <(sort checksums) uploaded
+          gh release edit 0.1.52 --draft=false --latest=false
