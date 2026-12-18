@@ -1,0 +1,69 @@
+# Instantiated on an isolated distribution branch by publish-stable.py.
+name: Activer le canal signé
+on:
+  push:
+    branches: ['distribution/stable-0.1.75']
+permissions:
+  contents: write
+concurrency:
+  group: crg-stable
+  cancel-in-progress: false
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Contrôler tous les paquets avant la promotion
+        shell: bash
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          VERSION: '0.1.75'
+          TARGET: 'e700b7537589474775443c73797a3b957c682ba7'
+          SOURCE: ''
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY/releases"
+          cd .github/stable
+          # Private releases reuse the public signed files instead of committing
+          # binary copies to the source repository.
+          check_version() {
+            current=$(gh api "$repo/latest" --jq '.tag_name')
+            test "$(printf '%s\n' "$current" "$VERSION" | sort -V | tail -1)" = "$VERSION"
+          }
+          check_version
+          release=$(gh api "$repo?per_page=100" | jq -c --arg v "$VERSION" '.[] | select(.tag_name==$v)')
+          if [[ -z "$release" ]]; then
+            # Use the exact draft returned by GitHub. A new draft can take
+            # several seconds to appear in the paginated list of releases.
+            release=$(gh api "$repo" --method POST -f tag_name="$VERSION" -f target_commitish="$TARGET" -F draft=true -f name="CRG Network Monitor $VERSION" -f body="Préparation du canal signé")
+            for attempt in 1 2 3 4 5; do
+              if gh release view "$VERSION" >/dev/null 2>&1; then break; fi
+              sleep "$attempt"
+            done
+          fi
+          jq -e --arg sha "$TARGET" '(.target_commitish == $sha) and (.prerelease == false)' <<< "$release" >/dev/null
+          id=$(jq -r '.id' <<< "$release")
+          while read -r digest file; do
+            if jq -e --arg n "$file" '.assets[]|select(.name==$n)' <<< "$release" >/dev/null; then
+              jq -e --arg n "$file" --arg d "sha256:$digest" '.assets[]|select(.name==$n and .digest==$d)' <<< "$release" >/dev/null
+              continue
+            fi
+            if [[ ! -f "$file" ]]; then
+              if [[ -n "$SOURCE" ]]; then
+                curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 "https://github.com/$SOURCE/releases/download/$VERSION/$file" -o "$file"
+              else
+                cat "$file".part* > "$file"
+              fi
+            fi
+            echo "$digest  $file" | sha256sum -c -
+            gh release upload "$VERSION" "$file"
+          done < SHA256SUMS
+          gh api "$repo/$id" --jq '.assets[] | (.digest | sub("^sha256:";"")) + "  " + .name' | sort > uploaded
+          diff -u <(sort SHA256SUMS) uploaded
+          check_version
+          gh release edit "$VERSION" --draft=false --latest --title "CRG Network Monitor $VERSION — Windows x64 et Android" --notes "Canal automatique signé pour Windows x64 et Android. Conservez votre installation et vos réglages."
+          test "$(gh api "$repo/latest" --jq '.tag_name')" = "$VERSION"
